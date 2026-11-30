@@ -24,23 +24,25 @@ jobs:
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
-      - name: Download SDL2
-        run: git clone --depth 1 --branch release-2.30.12 https://github.com/libsdl-org/SDL.git SDL2
-
       - name: Prepare Android project
         run: |
           cp -a SDL2/android-project RacePartsBuild
           mkdir -p RacePartsBuild/app/jni/src
+          # SDL source must live inside jni/ so ndk-build finds the SDL2 module
+          cp -a SDL2 RacePartsBuild/app/jni/SDL2
+          rm -rf RacePartsBuild/app/jni/SDL2/.git RacePartsBuild/app/jni/SDL2/android-project
           cp src/RaceParts.c RacePartsBuild/app/jni/src/RaceParts.c
           printf '%s\n' \
             'LOCAL_PATH := $(call my-dir)' \
             'include $(CLEAR_VARS)' \
             'LOCAL_MODULE := main' \
+            'LOCAL_C_INCLUDES := $(LOCAL_PATH)/../SDL2/include' \
             'LOCAL_SRC_FILES := RaceParts.c' \
             'LOCAL_SHARED_LIBRARIES := SDL2' \
             'LOCAL_LDLIBS := -lGLESv1_CM -lGLESv2 -lOpenSLES -llog -landroid' \
             'include $(BUILD_SHARED_LIBRARY)' \
             > RacePartsBuild/app/jni/src/Android.mk
+          ls RacePartsBuild/app/jni
 
       - name: Build APK
         working-directory: RacePartsBuild
