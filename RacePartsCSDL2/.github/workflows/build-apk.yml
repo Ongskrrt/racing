@@ -1,0 +1,47 @@
+name: Build RaceParts SDL2 APK
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout RaceParts
+        uses: actions/checkout@v4
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+      - name: Fetch SDL2 Android template
+        run: git clone --depth 1 --branch release-2.30.12 https://github.com/libsdl-org/SDL.git SDL2
+      - name: Prepare SDL2 Android project
+        run: |
+          cp -a SDL2/android-project RacePartsBuild
+          mkdir -p RacePartsBuild/app/jni/src
+          cp src/RaceParts.c RacePartsBuild/app/jni/src/RaceParts.c
+          # Replace the template demo source with our C app in the ndk-build list.
+          cat > RacePartsBuild/app/jni/src/Android.mk <<'MAKE'
+LOCAL_PATH := $(call my-dir)
+include $(CLEAR_VARS)
+LOCAL_MODULE := main
+LOCAL_SRC_FILES := RaceParts.c
+LOCAL_SHARED_LIBRARIES := SDL2
+LOCAL_LDLIBS := -lGLESv1_CM -lGLESv2 -lOpenSLES -llog -landroid
+include $(BUILD_SHARED_LIBRARY)
+MAKE
+          sed -i 's/SDL App/RaceParts/g' RacePartsBuild/app/src/main/res/values/strings.xml || true
+      - name: Build debug APK
+        working-directory: RacePartsBuild
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: RaceParts-SDL2-debug-apk
+          path: RacePartsBuild/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
