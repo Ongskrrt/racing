@@ -22,6 +22,11 @@ jobs:
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          packages: |
+            platform-tools
+            platforms;android-35
+            build-tools;35.0.0
 
       - name: Download SDL2
         run: git clone --depth 1 --branch release-2.30.12 https://github.com/libsdl-org/SDL.git SDL2
